@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Carte Géodésique Simple</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; padding: 0; }
+        #map { height: 100vh; }
+        .controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        .controls input, .controls button {
+            margin: 2px;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <input type="text" id="searchName" placeholder="Nom du point"><br>
+        <button onclick="searchPoints()">Rechercher</button>
+        <button onclick="loadAllPoints()">Tout afficher</button>
+        <button onclick="clearMap()">Effacer</button>
+    </div>
+    <div id="map"></div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialisation
+        let map = L.map('map').setView([14.5, -14.5], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        let markers = [];
+
+        // Charger tous les points
+        async function loadAllPoints() {
+            clearMap();
+            try {
+                let response = await fetch('/api/points/');
+                let points = await response.json();
+                points.forEach(point => {
+                    if (point.latitude && point.longitude) {
+                        let marker = L.marker([point.latitude, point.longitude])
+                            .bindPopup(`<b>${point.nom}</b><br>ID: ${point.id_0}<br>Alt: ${point.altitude}m`);
+                        marker.addTo(map);
+                        markers.push(marker);
+                    }
+                });
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+
+        // Rechercher des points
+        async function searchPoints() {
+            clearMap();
+            let name = document.getElementById('searchName').value;
+            if (!name) {
+                loadAllPoints();
+                return;
+            }
+            
+            try {
+                let response = await fetch(`/api/points/filter/?nom=${name}`);
+                let data = await response.json();
+                data.results.forEach(point => {
+                    if (point.latitude && point.longitude) {
+                        let marker = L.marker([point.latitude, point.longitude])
+                            .bindPopup(`<b>${point.nom}</b><br>ID: ${point.id_0}<br>Alt: ${point.altitude}m`);
+                        marker.addTo(map);
+                        markers.push(marker);
+                    }
+                });
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+
+        // Effacer la carte
+        function clearMap() {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+        }
+
+        // Charger au démarrage
+        loadAllPoints();
+    </script>
+</body>
+</html>
